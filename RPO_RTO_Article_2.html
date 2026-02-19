@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RPO & RTO — فهم رياضي وليس نظري</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=IBM+Plex+Mono:wght@400;600&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0a1628;
+    --deep: #0e1e3a;
+    --blue: #1a4a8a;
+    --azure: #2563c7;
+    --sky: #3b82f6;
+    --teal: #0d9488;
+    --teal-light: #14b8a6;
+    --gold: #f59e0b;
+    --cream: #fefce8;
+    --red: #dc2626;
+    --green: #16a34a;
+    --white: #ffffff;
+    --gray-50: #f8fafc;
+    --gray-100: #f1f5f9;
+    --gray-200: #e2e8f0;
+    --gray-600: #475569;
+    --gray-800: #1e293b;
+    --text: #0f172a;
+    --font-ar: 'Cairo', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-ar);
+    background: var(--navy);
+    color: var(--white);
+    line-height: 1.8;
+    overflow-x: hidden;
+  }
+
+  /* ─── NOISE TEXTURE ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.5;
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 4rem 2rem;
+    overflow: hidden;
+    background: radial-gradient(ellipse 120% 80% at 50% 0%, #1a3a6a 0%, var(--navy) 60%);
+  }
+
+  .hero-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(37,99,199,0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(37,99,199,0.08) 1px, transparent 1px);
+    background-size: 60px 60px;
+    animation: gridPan 40s linear infinite;
+  }
+
+  @keyframes gridPan {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(60px); }
+  }
+
+  .hero-glow {
+    position: absolute;
+    width: 700px; height: 700px;
+    background: radial-gradient(circle, rgba(37,99,199,0.25) 0%, transparent 70%);
+    top: -200px; left: 50%; transform: translateX(-50%);
+    animation: pulse 6s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.6; transform: translateX(-50%) scale(1); }
+    50% { opacity: 1; transform: translateX(-50%) scale(1.1); }
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(37,99,199,0.2);
+    border: 1px solid rgba(37,99,199,0.4);
+    border-radius: 100px;
+    padding: 0.4rem 1.2rem;
+    font-size: 0.8rem;
+    color: #93c5fd;
+    letter-spacing: 0.05em;
+    margin-bottom: 2rem;
+    backdrop-filter: blur(10px);
+    animation: fadeDown 0.8s ease forwards;
+    opacity: 0;
+  }
+
+  .hero-badge::before {
+    content: '●';
+    color: var(--teal-light);
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .hero-label {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--teal-light);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    opacity: 0;
+    animation: fadeDown 0.8s 0.2s ease forwards;
+  }
+
+  .hero-title {
+    font-family: var(--font-mono);
+    font-size: clamp(4rem, 12vw, 9rem);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #ffffff 30%, #93c5fd 70%, var(--teal-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeDown 0.8s 0.4s ease forwards;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(1.4rem, 3vw, 2.2rem);
+    font-weight: 700;
+    color: #e2e8f0;
+    margin-bottom: 1rem;
+    opacity: 0;
+    animation: fadeDown 0.8s 0.6s ease forwards;
+  }
+
+  .hero-tagline {
+    font-size: 1rem;
+    color: #94a3b8;
+    margin-bottom: 3rem;
+    font-weight: 300;
+    opacity: 0;
+    animation: fadeDown 0.8s 0.8s ease forwards;
+  }
+
+  .hero-stats {
+    display: flex;
+    gap: 2rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    opacity: 0;
+    animation: fadeDown 0.8s 1s ease forwards;
+  }
+
+  .stat-pill {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 1rem 1.5rem;
+    text-align: center;
+    backdrop-filter: blur(10px);
+    transition: all 0.3s ease;
+  }
+
+  .stat-pill:hover {
+    background: rgba(37,99,199,0.2);
+    border-color: rgba(37,99,199,0.5);
+    transform: translateY(-4px);
+  }
+
+  .stat-value {
+    font-family: var(--font-mono);
+    font-size: 1.8rem;
+    font-weight: 600;
+    color: var(--sky);
+    display: block;
+  }
+
+  .stat-label {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin-top: 0.2rem;
+  }
+
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .scroll-hint {
+    position: absolute;
+    bottom: 2rem;
+    left: 50%; transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    color: #64748b;
+    font-size: 0.75rem;
+    animation: bounce 2s ease-in-out infinite;
+  }
+
+  @keyframes bounce {
+    0%,100%{transform:translateX(-50%) translateY(0)} 50%{transform:translateX(-50%) translateY(8px)}
+  }
+
+  .scroll-hint::after {
+    content: '↓';
+    font-size: 1.2rem;
+    color: var(--azure);
+  }
+
+  /* ─── MAIN LAYOUT ─── */
+  main {
+    position: relative;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 2rem 6rem;
+  }
+
+  /* ─── SECTIONS ─── */
+  .section {
+    margin: 5rem 0;
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  .section.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(37,99,199,0.3);
+  }
+
+  .section-num {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--teal-light);
+    background: rgba(13,148,136,0.1);
+    border: 1px solid rgba(13,148,136,0.3);
+    border-radius: 6px;
+    padding: 0.2rem 0.6rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .section-title {
+    font-size: clamp(1.4rem, 3vw, 1.9rem);
+    font-weight: 700;
+    color: var(--white);
+  }
+
+  .section-title span {
+    color: var(--sky);
+  }
+
+  .lead {
+    font-size: 1.1rem;
+    color: #cbd5e1;
+    line-height: 2;
+    margin-bottom: 2rem;
+  }
+
+  /* ─── DEFINITION CARDS ─── */
+  .def-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin: 2rem 0;
+  }
+
+  @media (max-width: 640px) { .def-grid { grid-template-columns: 1fr; } }
+
+  .def-card {
+    border-radius: 16px;
+    padding: 2rem;
+    border: 1px solid;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .def-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+
+  .def-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+
+  .def-card.rpo {
+    background: rgba(37,99,199,0.08);
+    border-color: rgba(37,99,199,0.3);
+  }
+  .def-card.rpo::before { background: linear-gradient(90deg, var(--azure), var(--sky)); }
+
+  .def-card.rto {
+    background: rgba(13,148,136,0.08);
+    border-color: rgba(13,148,136,0.3);
+  }
+  .def-card.rto::before { background: linear-gradient(90deg, var(--teal), var(--teal-light)); }
+
+  .def-acronym {
+    font-family: var(--font-mono);
+    font-size: 3rem;
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+    display: block;
+  }
+
+  .def-card.rpo .def-acronym { color: var(--sky); }
+  .def-card.rto .def-acronym { color: var(--teal-light); }
+
+  .def-full {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-bottom: 1.2rem;
+    display: block;
+  }
+
+  .def-formula {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    padding: 0.8rem 1rem;
+    border-radius: 8px;
+    margin-bottom: 1rem;
+    direction: ltr;
+    text-align: left;
+  }
+
+  .def-card.rpo .def-formula {
+    background: rgba(37,99,199,0.15);
+    color: #93c5fd;
+    border: 1px solid rgba(37,99,199,0.2);
+  }
+
+  .def-card.rto .def-formula {
+    background: rgba(13,148,136,0.15);
+    color: #5eead4;
+    border: 1px solid rgba(13,148,136,0.2);
+  }
+
+  .def-desc {
+    font-size: 0.95rem;
+    color: #94a3b8;
+    line-height: 1.8;
+  }
+
+  /* ─── VARIABLE TABLE ─── */
+  .var-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 2rem 0;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .var-table th {
+    background: rgba(37,99,199,0.3);
+    color: #93c5fd;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.9rem 1.2rem;
+    text-align: right;
+    letter-spacing: 0.03em;
+  }
+
+  .var-table th:nth-child(2) { text-align: center; }
+
+  .var-table td {
+    padding: 0.9rem 1.2rem;
+    font-size: 0.9rem;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    vertical-align: middle;
+  }
+
+  .var-table tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+  .var-table tr:last-child td { border-bottom: none; }
+  .var-table tr:hover td { background: rgba(37,99,199,0.08); }
+
+  .var-sym {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--sky);
+    text-align: center;
+    display: block;
+  }
+
+  .var-name { color: #e2e8f0; font-weight: 600; }
+  .var-desc { color: #94a3b8; font-size: 0.88rem; }
+
+  /* ─── HIGHLIGHT BOX ─── */
+  .highlight-box {
+    border-radius: 16px;
+    padding: 1.8rem 2rem;
+    margin: 2rem 0;
+    border: 1px solid;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .highlight-box.blue {
+    background: rgba(37,99,199,0.1);
+    border-color: rgba(37,99,199,0.3);
+  }
+
+  .highlight-box.teal {
+    background: rgba(13,148,136,0.1);
+    border-color: rgba(13,148,136,0.3);
+  }
+
+  .highlight-box.gold {
+    background: rgba(245,158,11,0.08);
+    border-color: rgba(245,158,11,0.3);
+  }
+
+  .highlight-box.danger {
+    background: rgba(220,38,38,0.08);
+    border-color: rgba(220,38,38,0.25);
+  }
+
+  .highlight-box.success {
+    background: rgba(22,163,74,0.08);
+    border-color: rgba(22,163,74,0.25);
+  }
+
+  .highlight-box .hb-label {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.8rem;
+    display: block;
+    font-weight: 600;
+  }
+
+  .highlight-box.blue .hb-label { color: var(--sky); }
+  .highlight-box.teal .hb-label { color: var(--teal-light); }
+  .highlight-box.gold .hb-label { color: var(--gold); }
+  .highlight-box.danger .hb-label { color: #f87171; }
+  .highlight-box.success .hb-label { color: #4ade80; }
+
+  .formula-line {
+    font-family: var(--font-mono);
+    font-size: clamp(0.8rem, 2vw, 1rem);
+    color: #e2e8f0;
+    direction: ltr;
+    text-align: center;
+    padding: 1rem;
+    background: rgba(0,0,0,0.2);
+    border-radius: 8px;
+    margin: 0.8rem 0;
+    overflow-x: auto;
+  }
+
+  .formula-text {
+    font-size: 1rem;
+    color: #e2e8f0;
+    line-height: 1.9;
+    direction: rtl;
+    text-align: right;
+  }
+
+  /* ─── COMPARISON TABLE ─── */
+  .comp-table {
+    width: 100%;
+    border-collapse: collapse;
+    border-radius: 12px;
+    overflow: hidden;
+    margin: 2rem 0;
+    font-size: 0.9rem;
+  }
+
+  .comp-table th {
+    padding: 1rem 1.2rem;
+    text-align: center;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .comp-table th:first-child { background: #1e293b; color: #94a3b8; text-align: right; }
+  .comp-table th:nth-child(2) { background: rgba(220,38,38,0.2); color: #f87171; }
+  .comp-table th:nth-child(3) { background: rgba(22,163,74,0.2); color: #4ade80; }
+
+  .comp-table td {
+    padding: 0.9rem 1.2rem;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    vertical-align: middle;
+  }
+
+  .comp-table tr:last-child td { border-bottom: none; }
+  .comp-table tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+
+  .comp-table td:first-child { color: #cbd5e1; font-weight: 600; }
+  .comp-table td:nth-child(2) { color: #f87171; text-align: center; font-family: var(--font-mono); font-size: 0.88rem; }
+  .comp-table td:nth-child(3) { color: #4ade80; text-align: center; font-family: var(--font-mono); font-size: 0.88rem; }
+
+  /* ─── CALCULATION CARDS ─── */
+  .calc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin: 2rem 0;
+  }
+
+  @media (max-width: 640px) { .calc-grid { grid-template-columns: 1fr; } }
+
+  .calc-card {
+    border-radius: 16px;
+    padding: 1.8rem;
+    border: 1px solid;
+  }
+
+  .calc-card.before {
+    background: rgba(220,38,38,0.07);
+    border-color: rgba(220,38,38,0.25);
+  }
+
+  .calc-card.after {
+    background: rgba(22,163,74,0.07);
+    border-color: rgba(22,163,74,0.25);
+  }
+
+  .calc-card h4 {
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .calc-card.before h4 { color: #f87171; }
+  .calc-card.after h4 { color: #4ade80; }
+
+  .calc-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    gap: 1rem;
+  }
+
+  .calc-item:last-child { border-bottom: none; }
+
+  .calc-key {
+    font-size: 0.88rem;
+    color: #94a3b8;
+    flex: 1;
+    text-align: right;
+  }
+
+  .calc-val {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    color: #e2e8f0;
+    font-weight: 600;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .calc-total {
+    margin-top: 1rem;
+    padding: 1rem;
+    border-radius: 10px;
+    text-align: center;
+  }
+
+  .calc-card.before .calc-total { background: rgba(220,38,38,0.15); }
+  .calc-card.after .calc-total { background: rgba(22,163,74,0.15); }
+
+  .calc-total-num {
+    font-family: var(--font-mono);
+    font-size: 1.6rem;
+    font-weight: 700;
+    display: block;
+  }
+
+  .calc-card.before .calc-total-num { color: #f87171; }
+  .calc-card.after .calc-total-num { color: #4ade80; }
+
+  .calc-total-label {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin-top: 0.3rem;
+  }
+
+  /* ─── SAVINGS BOX ─── */
+  .savings-box {
+    background: linear-gradient(135deg, rgba(37,99,199,0.2), rgba(13,148,136,0.2));
+    border: 1px solid rgba(59,130,246,0.4);
+    border-radius: 20px;
+    padding: 2.5rem;
+    text-align: center;
+    margin: 2rem 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .savings-box::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, var(--sky), var(--teal-light));
+    opacity: 0.2;
+    filter: blur(20px);
+  }
+
+  .savings-num {
+    font-family: var(--font-mono);
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 700;
+    background: linear-gradient(90deg, var(--sky), var(--teal-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    display: block;
+    position: relative;
+  }
+
+  .savings-label {
+    font-size: 1rem;
+    color: #cbd5e1;
+    margin-top: 0.5rem;
+    position: relative;
+  }
+
+  /* ─── TECH TABLE ─── */
+  .tech-table {
+    width: 100%;
+    border-collapse: collapse;
+    border-radius: 12px;
+    overflow: hidden;
+    font-size: 0.88rem;
+  }
+
+  .tech-table th {
+    background: rgba(37,99,199,0.25);
+    color: #93c5fd;
+    padding: 0.9rem 1rem;
+    text-align: center;
+    font-weight: 700;
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+  }
+
+  .tech-table th:first-child { text-align: right; }
+
+  .tech-table td {
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    vertical-align: middle;
+    text-align: center;
+  }
+
+  .tech-table tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+  .tech-table tr:last-child td { border-bottom: none; }
+  .tech-table tr:hover td { background: rgba(37,99,199,0.07); }
+
+  .tech-table td:first-child { text-align: right; color: #e2e8f0; font-weight: 600; }
+  .tech-table td:nth-child(2) { color: var(--sky); font-family: var(--font-mono); font-size: 0.82rem; font-weight: 700; }
+  .tech-table td:nth-child(3) { color: var(--teal-light); font-family: var(--font-mono); font-size: 0.82rem; font-weight: 700; }
+  .tech-table td:nth-child(4) { color: #94a3b8; font-size: 0.82rem; }
+
+  .cost-badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .cost-low { background: rgba(22,163,74,0.15); color: #4ade80; border: 1px solid rgba(22,163,74,0.3); }
+  .cost-med { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+  .cost-high { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+
+  /* ─── ROI DISPLAY ─── */
+  .roi-display {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+    margin: 2rem 0;
+  }
+
+  @media (max-width: 640px) { .roi-display { grid-template-columns: 1fr; } }
+
+  .roi-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 1.5rem;
+    text-align: center;
+    transition: all 0.3s ease;
+  }
+
+  .roi-card:hover {
+    background: rgba(37,99,199,0.1);
+    border-color: rgba(37,99,199,0.3);
+  }
+
+  .roi-num {
+    font-family: var(--font-mono);
+    font-size: 2rem;
+    font-weight: 700;
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+
+  .roi-label {
+    font-size: 0.82rem;
+    color: #64748b;
+    line-height: 1.4;
+  }
+
+  /* ─── TEST TABLE ─── */
+  .test-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.2rem;
+    margin: 2rem 0;
+  }
+
+  @media (max-width: 640px) { .test-grid { grid-template-columns: 1fr; } }
+
+  .test-card {
+    border-radius: 14px;
+    padding: 1.5rem;
+    border: 1px solid;
+    text-align: center;
+    transition: transform 0.3s ease;
+  }
+
+  .test-card:hover { transform: translateY(-4px); }
+
+  .test-card:nth-child(1) { background: rgba(13,148,136,0.08); border-color: rgba(13,148,136,0.3); }
+  .test-card:nth-child(2) { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.3); }
+  .test-card:nth-child(3) { background: rgba(220,38,38,0.08); border-color: rgba(220,38,38,0.3); }
+
+  .test-icon {
+    font-size: 2rem;
+    margin-bottom: 0.8rem;
+    display: block;
+  }
+
+  .test-name {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+
+  .test-card:nth-child(1) .test-name { color: var(--teal-light); }
+  .test-card:nth-child(2) .test-name { color: var(--gold); }
+  .test-card:nth-child(3) .test-name { color: #f87171; }
+
+  .test-desc { font-size: 0.85rem; color: #94a3b8; margin-bottom: 0.8rem; }
+  .test-freq { font-size: 0.78rem; color: #64748b; }
+
+  /* ─── TAKEAWAYS ─── */
+  .takeaway-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin: 2rem 0;
+  }
+
+  .takeaway {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.2rem;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 14px;
+    padding: 1.4rem 1.6rem;
+    transition: all 0.3s ease;
+  }
+
+  .takeaway:hover {
+    background: rgba(37,99,199,0.08);
+    border-color: rgba(37,99,199,0.25);
+    transform: translateX(-4px);
+  }
+
+  .takeaway-num {
+    font-family: var(--font-mono);
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--azure);
+    background: rgba(37,99,199,0.15);
+    border-radius: 8px;
+    width: 2.5rem; height: 2.5rem;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid rgba(37,99,199,0.3);
+  }
+
+  .takeaway-text {
+    font-size: 0.97rem;
+    color: #cbd5e1;
+    line-height: 1.9;
+    text-align: right;
+  }
+
+  /* ─── CLOSING ─── */
+  .closing {
+    background: linear-gradient(135deg, var(--deep), #0a1628);
+    border: 1px solid rgba(37,99,199,0.3);
+    border-radius: 24px;
+    padding: 4rem 3rem;
+    text-align: center;
+    margin: 5rem 0 3rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .closing::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg 300deg,
+      rgba(37,99,199,0.1) 300deg 360deg
+    );
+    animation: spin 20s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .closing-quote {
+    font-size: clamp(1.2rem, 2.5vw, 1.7rem);
+    font-weight: 700;
+    color: #e2e8f0;
+    line-height: 1.8;
+    margin-bottom: 1.5rem;
+    position: relative;
+  }
+
+  .closing-sub {
+    font-size: 1rem;
+    color: #64748b;
+    position: relative;
+    margin-bottom: 2.5rem;
+  }
+
+  .closing-highlight {
+    display: inline-block;
+    background: linear-gradient(90deg, var(--sky), var(--teal-light));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-weight: 900;
+    font-size: 1.15em;
+  }
+
+  /* ─── SIGNATURE ─── */
+  .signature {
+    border-top: 1px solid rgba(37,99,199,0.3);
+    padding-top: 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: gap;
+    gap: 1rem;
+  }
+
+  .sig-name {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--sky);
+  }
+
+  .sig-title {
+    font-size: 0.85rem;
+    color: #64748b;
+    margin-top: 0.2rem;
+  }
+
+  .sig-badge {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--teal-light);
+    background: rgba(13,148,136,0.1);
+    border: 1px solid rgba(13,148,136,0.3);
+    border-radius: 20px;
+    padding: 0.3rem 0.8rem;
+  }
+
+  /* ─── SUB HEADERS ─── */
+  .sub-header {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--sky);
+    margin: 2rem 0 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .sub-header::before {
+    content: '';
+    display: block;
+    width: 4px; height: 1.2em;
+    background: linear-gradient(var(--azure), var(--sky));
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* ─── MTTX PILLS ─── */
+  .mttx-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+
+  @media (max-width: 640px) { .mttx-grid { grid-template-columns: 1fr; } }
+
+  .mttx-pill {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px;
+    padding: 1.2rem;
+    text-align: center;
+  }
+
+  .mttx-acronym {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--sky);
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+
+  .mttx-full {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: #475569;
+    margin-bottom: 0.5rem;
+    display: block;
+  }
+
+  .mttx-desc {
+    font-size: 0.83rem;
+    color: #94a3b8;
+    line-height: 1.6;
+  }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--navy); }
+  ::-webkit-scrollbar-thumb { background: var(--azure); border-radius: 3px; }
+
+  /* ─── PRINT ─── */
+  @media print {
+    body { background: white; color: black; }
+    .hero { min-height: auto; background: white; }
+    .hero-grid, .hero-glow { display: none; }
+    .hero-title { color: #0a1628; -webkit-text-fill-color: #0a1628; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════ HERO ══════ -->
+<header class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-glow"></div>
+
+  <div class="hero-badge">إدارة تقنية المعلومات | استمرارية الأعمال</div>
+  <div class="hero-label">Recovery Point & Time Objectives</div>
+
+  <h1 class="hero-title">RPO &amp; RTO</h1>
+  <p class="hero-subtitle">فهم رياضي وليس نظري</p>
+  <p class="hero-tagline">كيف تحسب تكلفة الكارثة قبل أن تقع؟</p>
+
+  <div class="hero-stats">
+    <div class="stat-pill">
+      <span class="stat-value">2.3M</span>
+      <span class="stat-label">ريال توفير لكل كارثة</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-value">219%</span>
+      <span class="stat-label">عائد على الاستثمار</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-value">6</span>
+      <span class="stat-label">معادلات حاكمة</span>
+    </div>
+  </div>
+
+  <div class="scroll-hint">تمرير للأسفل</div>
+</header>
+
+<!-- ══════ MAIN ══════ -->
+<main>
+
+  <!-- INTRO -->
+  <div class="section" id="intro">
+    <div class="highlight-box blue">
+      <span class="hb-label">نقطة الانطلاق</span>
+      <p class="formula-text">
+        كثير من المختصين في تقنية المعلومات يعرفون تعريف RPO وRTO حفظاً عن ظهر قلب.
+        لكن السؤال الأهم: <strong style="color:#93c5fd">هل تستطيع ترجمة هذين الرقمين إلى قرارات هندسية ومالية قابلة للتطبيق؟</strong>
+      </p>
+      <p class="formula-text" style="margin-top:1rem; color:#64748b">
+        هذا المقال لا يعيد التعريف — بل يأخذك في رحلة رياضية تحويلية: من الرقم الزمني → إلى الهيكل التقني → إلى الميزانية → إلى قرار الإدارة العليا.
+      </p>
+    </div>
+  </div>
+
+  <!-- SECTION 1: DEFINITIONS -->
+  <div class="section" id="s1">
+    <div class="section-header">
+      <span class="section-num">01</span>
+      <h2 class="section-title">التعريف الرياضي <span>الدقيق</span></h2>
+    </div>
+
+    <div class="def-grid">
+      <div class="def-card rpo">
+        <span class="def-acronym">RPO</span>
+        <span class="def-full">Recovery Point Objective</span>
+        <div class="def-formula">RPO = T_disaster − T_last_backup</div>
+        <p class="def-desc">الحد الأقصى المقبول لحجم البيانات المفقودة محسوباً بوحدة الزمن — أي إلى أي نقطة زمنية يمكن العودة بعد الكارثة؟</p>
+      </div>
+      <div class="def-card rto">
+        <span class="def-acronym">RTO</span>
+        <span class="def-full">Recovery Time Objective</span>
+        <div class="def-formula">RTO = T_recovery − T_disaster</div>
+        <p class="def-desc">الحد الأقصى المقبول للوقت اللازم لاستعادة الخدمة بعد الكارثة — كم ساعة يمكن للأعمال تحمل التوقف؟</p>
+      </div>
+    </div>
+
+    <h3 class="sub-header">المتغيرات الزمنية الأربعة الحاكمة</h3>
+    <table class="var-table">
+      <thead>
+        <tr>
+          <th>المتغير</th>
+          <th>الرمز</th>
+          <th>الشرح</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="var-name">توقيت آخر نسخة احتياطية ناجحة</td>
+          <td><span class="var-sym">T_last_backup</span></td>
+          <td class="var-desc">اللحظة الأخيرة التي تمت فيها حفظ بيانات سليمة وقابلة للاسترداد</td>
+        </tr>
+        <tr>
+          <td class="var-name">توقيت وقوع الكارثة</td>
+          <td><span class="var-sym">T_disaster</span></td>
+          <td class="var-desc">اللحظة الفعلية لانهيار النظام أو فقدان البيانات</td>
+        </tr>
+        <tr>
+          <td class="var-name">توقيت اكتشاف الكارثة</td>
+          <td><span class="var-sym">T_detection</span></td>
+          <td class="var-desc">اللحظة التي علم بها الفريق التقني بوقوع الحادثة — غالباً الأكثر إهمالاً</td>
+        </tr>
+        <tr>
+          <td class="var-name">توقيت استعادة الخدمة</td>
+          <td><span class="var-sym">T_recovery</span></td>
+          <td class="var-desc">اللحظة التي عاد فيها النظام للعمل الطبيعي الكامل</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SECTION 2: HIDDEN GAP -->
+  <div class="section" id="s2">
+    <div class="section-header">
+      <span class="section-num">02</span>
+      <h2 class="section-title">الفجوة الخفية — <span>ما لا يُدرَّس في الكتب</span></h2>
+    </div>
+
+    <p class="lead">معظم المراجع تختزل المعادلة وتتجاهل متغيراً حاسماً: <strong style="color:#f87171">فجوة الاكتشاف</strong>. الحقيقة الرياضية الكاملة هي:</p>
+
+    <div class="highlight-box gold">
+      <span class="hb-label">المعادلة الكاملة — الخسارة الفعلية</span>
+      <div class="formula-line">
+        Total Loss = (T_disaster − T_last_backup) + (T_detection − T_disaster) + Actual_Recovery_Time
+      </div>
+      <p class="formula-text" style="color:#fbbf24; margin-top:0.8rem; text-align:center; font-weight:700">
+        الخسارة الكلية = RPO الفعلي + فجوة الاكتشاف + وقت الاسترداد الفعلي
+      </p>
+    </div>
+
+    <p class="lead">
+      هذا يعني أن RTO المعتمد رسمياً قد يكون 4 ساعات، لكن إذا كانت فجوة الاكتشاف 45 دقيقة — فساعاتك الأربع لا تبدأ إلا بعد ثلاثة أرباع الساعة من الكارثة الفعلية.
+    </p>
+
+    <h3 class="sub-header">المقاييس الثلاثة التي تفصل بينها المؤسسات الناضجة</h3>
+    <div class="mttx-grid">
+      <div class="mttx-pill">
+        <span class="mttx-acronym">MTTD</span>
+        <span class="mttx-full">Mean Time to Detect</span>
+        <p class="mttx-desc">متوسط الوقت اللازم لاكتشاف الحادثة</p>
+      </div>
+      <div class="mttx-pill">
+        <span class="mttx-acronym">MTTR</span>
+        <span class="mttx-full">Mean Time to Respond</span>
+        <p class="mttx-desc">متوسط الوقت للبدء في الاستجابة</p>
+      </div>
+      <div class="mttx-pill">
+        <span class="mttx-acronym">MTTRS</span>
+        <span class="mttx-full">Mean Time to Restore Service</span>
+        <p class="mttx-desc">متوسط الوقت لاستعادة الخدمة كاملاً</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3: CALCULATION -->
+  <div class="section" id="s3">
+    <div class="section-header">
+      <span class="section-num">03</span>
+      <h2 class="section-title">مثال حسابي — <span>من الأرقام إلى القرار</span></h2>
+    </div>
+
+    <p class="lead">نظام ERP مركزي يخدم 3,000 مستخدم، يعمل 24/7، خسارة الإيرادات لكل ساعة توقف: <strong style="color:#f59e0b">180,000 ريال</strong></p>
+
+    <h3 class="sub-header">المقارنة بين الوضع الحالي والهدف</h3>
+    <table class="comp-table">
+      <thead>
+        <tr>
+          <th>البند</th>
+          <th>الوضع الحالي</th>
+          <th>الهدف</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>RPO المقبول</td>
+          <td>4 ساعات</td>
+          <td>1 ساعة</td>
+        </tr>
+        <tr>
+          <td>RTO المقبول</td>
+          <td>8 ساعات</td>
+          <td>2 ساعة</td>
+        </tr>
+        <tr>
+          <td>تردد النسخ الاحتياطية</td>
+          <td>كل 6 ساعات</td>
+          <td>كل 30 دقيقة</td>
+        </tr>
+        <tr>
+          <td>فجوة الاكتشاف (MTTD)</td>
+          <td>90 دقيقة</td>
+          <td>5 دقائق</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 class="sub-header">الحساب الرياضي للخسارة</h3>
+    <div class="calc-grid">
+      <div class="calc-card before">
+        <h4>⛔ السيناريو الحالي</h4>
+        <div class="calc-item">
+          <span class="calc-key">RPO الفعلي (آخر نسخة كل 6 ساعات)</span>
+          <span class="calc-val">6.0 h</span>
+        </div>
+        <div class="calc-item">
+          <span class="calc-key">فجوة الاكتشاف (90 دقيقة)</span>
+          <span class="calc-val">1.5 h</span>
+        </div>
+        <div class="calc-item">
+          <span class="calc-key">وقت الاسترداد الفعلي</span>
+          <span class="calc-val">8.0 h</span>
+        </div>
+        <div class="calc-total">
+          <span class="calc-total-num">15.5 ساعة</span>
+          <div class="calc-total-label">= 15.5 × 180,000 ريال</div>
+          <div style="font-family:var(--font-mono);font-size:1.1rem;color:#f87171;margin-top:0.4rem;font-weight:700">2,790,000 ريال / كارثة</div>
+        </div>
+      </div>
+
+      <div class="calc-card after">
+        <h4>✅ السيناريو المستهدف</h4>
+        <div class="calc-item">
+          <span class="calc-key">RPO الفعلي (نسخ كل 30 دق)</span>
+          <span class="calc-val">0.5 h</span>
+        </div>
+        <div class="calc-item">
+          <span class="calc-key">فجوة الاكتشاف (5 دقائق)</span>
+          <span class="calc-val">0.08 h</span>
+        </div>
+        <div class="calc-item">
+          <span class="calc-key">وقت الاسترداد الفعلي</span>
+          <span class="calc-val">2.0 h</span>
+        </div>
+        <div class="calc-total">
+          <span class="calc-total-num">2.58 ساعة</span>
+          <div class="calc-total-label">= 2.58 × 180,000 ريال</div>
+          <div style="font-family:var(--font-mono);font-size:1.1rem;color:#4ade80;margin-top:0.4rem;font-weight:700">465,000 ريال / كارثة</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="savings-box">
+      <span class="savings-num">2,325,000 ريال</span>
+      <p class="savings-label">توفير لكل كارثة — مجرد تحسين RPO و RTO والكشف المبكر</p>
+    </div>
+  </div>
+
+  <!-- SECTION 4: TECH TRANSLATION -->
+  <div class="section" id="s4">
+    <div class="section-header">
+      <span class="section-num">04</span>
+      <h2 class="section-title">من الرقم إلى <span>الهيكل التقني</span></h2>
+    </div>
+
+    <p class="lead">كل قيمة من RPO وRTO تترجم مباشرة إلى اختيارات هندسية محددة:</p>
+
+    <table class="tech-table">
+      <thead>
+        <tr>
+          <th>الحل التقني</th>
+          <th>RPO</th>
+          <th>RTO</th>
+          <th>التكلفة</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>نسخ احتياطي يومي + Tape</td>
+          <td>24 h</td>
+          <td>24–72 h</td>
+          <td><span class="cost-badge cost-low">منخفضة جداً</span></td>
+        </tr>
+        <tr>
+          <td>نسخ كل 4 ساعات + Backup Server</td>
+          <td>4–8 h</td>
+          <td>4–8 h</td>
+          <td><span class="cost-badge cost-low">منخفضة</span></td>
+        </tr>
+        <tr>
+          <td>Database Replication + DRaaS</td>
+          <td>1–4 h</td>
+          <td>2–4 h</td>
+          <td><span class="cost-badge cost-med">متوسطة</span></td>
+        </tr>
+        <tr>
+          <td>Async Replication + Hot Standby</td>
+          <td>15–60 m</td>
+          <td>30–120 m</td>
+          <td><span class="cost-badge cost-high">عالية</span></td>
+        </tr>
+        <tr>
+          <td>Real-time Sync + Active-Active</td>
+          <td>&lt; 15 m</td>
+          <td>&lt; 30 m</td>
+          <td><span class="cost-badge cost-high">عالية جداً</span></td>
+        </tr>
+        <tr>
+          <td>Active-Active Multi-site + Zero Data Loss</td>
+          <td>≈ 0</td>
+          <td>&lt; 5 m</td>
+          <td><span class="cost-badge cost-high">الأعلى</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- SECTION 5: ROI -->
+  <div class="section" id="s5">
+    <div class="section-header">
+      <span class="section-num">05</span>
+      <h2 class="section-title">المعادلة الذهبية — <span>الاستثمار مقابل الخسارة</span></h2>
+    </div>
+
+    <div class="highlight-box teal">
+      <span class="hb-label">قاعدة القرار المالي</span>
+      <div class="formula-line">
+        إذا كان: تكلفة الحل &lt; (تكلفة الكارثة × احتمالية الوقوع × عدد الكوارث/سنة)
+      </div>
+      <p class="formula-text" style="text-align:center; color:#5eead4; font-weight:700; margin-top:0.8rem">
+        → فالاستثمار في تحسين RPO/RTO قرار مالي صحيح وليس ترفاً تقنياً
+      </p>
+    </div>
+
+    <p class="lead" style="margin-top:2rem">بالعودة لمثالنا: احتمالية كارثة كبرى = مرة كل 3 سنوات (0.33 سنوياً)</p>
+
+    <div class="roi-display">
+      <div class="roi-card">
+        <span class="roi-num" style="color:#f87171">767K</span>
+        <span style="font-family:var(--font-mono);font-size:0.8rem;color:#64748b">ريال</span>
+        <p class="roi-label">وفر سنوي مُتوقَّع<br>(2.325M × 0.33)</p>
+      </div>
+      <div class="roi-card">
+        <span class="roi-num" style="color:#fbbf24">350K</span>
+        <span style="font-family:var(--font-mono);font-size:0.8rem;color:#64748b">ريال</span>
+        <p class="roi-label">تكلفة تحسين البنية<br>التحتية سنوياً</p>
+      </div>
+      <div class="roi-card" style="background:rgba(37,99,199,0.12);border-color:rgba(37,99,199,0.3)">
+        <span class="roi-num" style="background:linear-gradient(90deg,var(--sky),var(--teal-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text">219%</span>
+        <p class="roi-label">عائد على الاستثمار<br>ROI = 767,250 ÷ 350,000</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 6: TESTING -->
+  <div class="section" id="s6">
+    <div class="section-header">
+      <span class="section-num">06</span>
+      <h2 class="section-title">اختبار RPO/RTO — <span>حيث تكتشف الحقيقة</span></h2>
+    </div>
+
+    <p class="lead">الأرقام المكتوبة في وثيقة BCP/DRP لا قيمة لها إن لم تُختبر. ثلاثة مستويات للاختبار:</p>
+
+    <div class="test-grid">
+      <div class="test-card">
+        <span class="test-icon">📋</span>
+        <div class="test-name">Tabletop Exercise</div>
+        <p class="test-desc">اختبار الإجراءات والقرارات على الورق دون تأثير على الإنتاج</p>
+        <div class="test-freq">⏱ ربع سنوي | خطورة منخفضة</div>
+      </div>
+      <div class="test-card">
+        <span class="test-icon">⚙️</span>
+        <div class="test-name">Partial Failover Test</div>
+        <p class="test-desc">اختبار جزئي لبعض الأنظمة مع تحويل حركة مرور محدودة</p>
+        <div class="test-freq">⏱ نصف سنوي | خطورة متوسطة</div>
+      </div>
+      <div class="test-card">
+        <span class="test-icon">🔥</span>
+        <div class="test-name">Full DR Drill</div>
+        <p class="test-desc">محاكاة كاملة للكارثة في موقع DR مع قياس الأرقام الفعلية</p>
+        <div class="test-freq">⏱ سنوي | خطورة عالية</div>
+      </div>
+    </div>
+
+    <div class="highlight-box danger">
+      <span class="hb-label">⚠️ القاعدة الذهبية في الاختبار</span>
+      <p class="formula-text">
+        وقت الاسترداد الفعلي المقاس في الاختبار الأخير هو <strong style="color:#f87171">RTO الحقيقي</strong> — وليس الرقم المكتوب في الوثيقة.<br>
+        وكمية البيانات المفقودة فعلياً في الاختبار هي <strong style="color:#f87171">RPO الحقيقي</strong> — وليس الرقم الذي تمناه الفريق التقني.
+      </p>
+    </div>
+  </div>
+
+  <!-- SECTION 7: TAKEAWAYS -->
+  <div class="section" id="s7">
+    <div class="section-header">
+      <span class="section-num">07</span>
+      <h2 class="section-title">خلاصة القيادة — <span>ما يجب أن يعرفه صاحب القرار</span></h2>
+    </div>
+
+    <div class="takeaway-list">
+      <div class="takeaway">
+        <div class="takeaway-num">١</div>
+        <p class="takeaway-text">RPO وRTO ليسا أماني تقنية — إنهما <strong style="color:#93c5fd">عقد مالي</strong> يربط الإدارة بالهندسة، وكل ساعة زيادة في أي منهما تُترجَم إلى خسارة مالية محددة.</p>
+      </div>
+      <div class="takeaway">
+        <div class="takeaway-num">٢</div>
+        <p class="takeaway-text">خفض RPO من 4 ساعات إلى 1 ساعة لا يعني فقط تردد نسخ احتياطية أعلى — إنه يعني <strong style="color:#93c5fd">إعادة هيكلة قواعد البيانات</strong> ورفع تكلفة البنية التحتية كلياً.</p>
+      </div>
+      <div class="takeaway">
+        <div class="takeaway-num">٣</div>
+        <p class="takeaway-text">فجوة الاكتشاف (MTTD) هي <strong style="color:#5eead4">المتغير الأكثر إهمالاً والأسرع تحسيناً</strong> بتكلفة منخفضة نسبياً عبر نظام SIEM احترافي.</p>
+      </div>
+      <div class="takeaway">
+        <div class="takeaway-num">٤</div>
+        <p class="takeaway-text">كل دقيقة من RTO لها ثمن محدد — <strong style="color:#fbbf24">احسب هذا الثمن قبل اعتماد الوثيقة</strong> ولا تترك الأرقام بلا مبرر مالي واضح.</p>
+      </div>
+      <div class="takeaway">
+        <div class="takeaway-num">٥</div>
+        <p class="takeaway-text">الاختبار الدوري الكامل هو الوحيد الذي يفصل بين النظرية والواقع — <strong style="color:#f87171">لا وجود لـ RPO وRTO حقيقيَّين بلا Full DR Drill.</strong></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLOSING -->
+  <div class="section closing" id="closing">
+    <p class="closing-quote">
+      الفرق بين مؤسسة ناجحة ومؤسسة محظوظة<br>
+      هو أن الأولى تحسب تكلفة الكارثة قبل أن تقع
+    </p>
+    <p class="closing-sub">وتبني بنيتها التحتية على أساس الأرقام لا الأمنيات</p>
+    <p style="font-size:1.3rem; font-weight:700; position:relative">
+      <span class="closing-highlight">RPO وRTO ليسا مصطلحَين — إنهما وعد تقدمه لمؤسستك.</span>
+    </p>
+  </div>
+
+  <!-- SIGNATURE -->
+  <div class="section">
+    <div class="signature">
+      <div>
+        <div class="sig-name">د. ياسر الجهني / Dr. Yasser Al Juhani</div>
+        <div class="sig-title">مدير تقنية المعلومات | متخصص في حوكمة البنية التحتية والتحول الرقمي</div>
+      </div>
+      <div>
+        <span class="sig-badge">IT Director</span>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  // Intersection Observer for scroll animations
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+
+  document.querySelectorAll('.section').forEach(el => observer.observe(el));
+
+  // Animated counter for hero stats
+  function animateValue(el, start, end, duration, suffix = '') {
+    const range = end - start;
+    const startTime = performance.now();
+    const update = (currentTime) => {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = Math.floor(start + range * eased).toLocaleString() + suffix;
+      if (progress < 1) requestAnimationFrame(update);
+    };
+    requestAnimationFrame(update);
+  }
+
+  setTimeout(() => {
+    const statValues = document.querySelectorAll('.stat-value');
+    animateValue(statValues[0], 0, 2.3, 1500, 'M');
+    animateValue(statValues[1], 0, 219, 1500, '%');
+    animateValue(statValues[2], 0, 6, 800, '');
+  }, 1200);
+</script>
+
+</body>
+</html>
